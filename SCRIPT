@@ -1,0 +1,58 @@
+-- Smooth Float Script with Normal Speed and Jump
+-- For your own Roblox game
+
+local player = game.Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local hrp = character:WaitForChild("HumanoidRootPart")
+
+-- Settings
+local hoverHeight = 3     -- studs above the ground
+local floatStrength = 10  -- how strongly it maintains hover height
+
+-- Disable walk animations (for smooth glide)
+for _, track in pairs(humanoid:GetPlayingAnimationTracks()) do
+    track:Stop()
+end
+humanoid.AnimationPlayed:Connect(function(track)
+    track:Stop()
+end)
+
+-- Keep normal movement + jumping
+humanoid.WalkSpeed = 16 -- default Roblox walk speed
+humanoid.JumpPower = 50 -- default jump height
+humanoid.UseJumpPower = true
+humanoid.AutoRotate = true
+
+-- Track if the player is jumping
+local isJumping = false
+humanoid.Jumping:Connect(function(active)
+    isJumping = active
+end)
+humanoid.StateChanged:Connect(function(_, new)
+    if new == Enum.HumanoidStateType.Freefall then
+        isJumping = true
+    elseif new == Enum.HumanoidStateType.Landed then
+        isJumping = false
+    end
+end)
+
+-- Hover logic
+game:GetService("RunService").RenderStepped:Connect(function()
+    if not character or not hrp or not humanoid then return end
+
+    local velocity = hrp.Velocity
+
+    if not isJumping then
+        -- Stay slightly above ground
+        local ray = Ray.new(hrp.Position, Vector3.new(0, -10, 0))
+        local part, pos = workspace:FindPartOnRay(ray, character)
+        if part then
+            local targetY = pos.Y + hoverHeight
+            local diffY = (targetY - hrp.Position.Y)
+            velocity = Vector3.new(velocity.X, diffY * floatStrength, velocity.Z)
+        end
+    end
+
+    hrp.Velocity = velocity
+end)
